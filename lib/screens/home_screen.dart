@@ -46,12 +46,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _update({
     bool? maskEnabled,
     bool? warningEnabled,
+    bool? hardBlockEnabled,
     bool? extraConfirmEnabled,
     int? extraConfirmCount,
   }) async {
     final settings = await BlockerChannel.setSettings(
       maskEnabled: maskEnabled,
       warningEnabled: warningEnabled,
+      hardBlockEnabled: hardBlockEnabled,
       extraConfirmEnabled: extraConfirmEnabled,
       extraConfirmCount: extraConfirmCount,
     );
@@ -97,19 +99,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               onChanged: (v) => _update(maskEnabled: v),
             ),
             SwitchListTile(
+              title: const Text('쇼츠 완전 차단'),
+              subtitle: const Text('숏폼 화면에 들어가면 볼 수 있는 선택지 없이 바로 빠져나가요'),
+              value: settings.hardBlockEnabled,
+              onChanged: (v) => _update(hardBlockEnabled: v),
+            ),
+            SwitchListTile(
               title: const Text('들어가기 전에 경고하기'),
               subtitle: const Text('숏폼 화면에 들어가면 경고 화면을 먼저 보여줘요'),
               value: settings.warningEnabled,
-              onChanged: (v) => _update(warningEnabled: v),
+              // 완전 차단 중에는 경고 화면이 뜨지 않으니 바꿀 필요가 없다.
+              onChanged: settings.hardBlockEnabled ? null : (v) => _update(warningEnabled: v),
             ),
             SwitchListTile(
               title: const Text('보기 전에 한 번 더 확인하기'),
               subtitle: const Text('"5분만 보기"를 누르면 확인 경고를 더 띄워요'),
               value: settings.extraConfirmEnabled,
               // 첫 경고 화면이 꺼져 있으면 추가 확인도 의미가 없다.
-              onChanged: settings.warningEnabled ? (v) => _update(extraConfirmEnabled: v) : null,
+              onChanged: settings.warningEnabled && !settings.hardBlockEnabled
+                  ? (v) => _update(extraConfirmEnabled: v)
+                  : null,
             ),
-            if (settings.warningEnabled && settings.extraConfirmEnabled)
+            if (settings.warningEnabled && settings.extraConfirmEnabled && !settings.hardBlockEnabled)
               ListTile(
                 title: const Text('추가 확인 횟수'),
                 trailing: Row(
@@ -133,7 +144,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ],
                 ),
               ),
-            if (settings.allowUntil.isAfter(DateTime.now()))
+            if (!settings.hardBlockEnabled && settings.allowUntil.isAfter(DateTime.now()))
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(

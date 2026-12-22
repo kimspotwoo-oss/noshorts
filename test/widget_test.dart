@@ -14,6 +14,7 @@ void main() {
     settings = {
       'maskEnabled': true,
       'warningEnabled': true,
+      'hardBlockEnabled': false,
       'extraConfirmEnabled': false,
       'extraConfirmCount': 1,
       'allowUntil': 0,
@@ -83,5 +84,18 @@ void main() {
       find.widgetWithText(SwitchListTile, '보기 전에 한 번 더 확인하기'),
     );
     expect(tile.onChanged, isNull);
+  });
+
+  testWidgets('완전 차단을 켜면 경고 관련 설정은 바꿀 수 없다', (tester) async {
+    await pumpWithServiceEnabled(tester, true);
+    await tester.tap(find.text('쇼츠 완전 차단'));
+    await tester.pumpAndSettle();
+    expect(calls.last.arguments, {'hardBlockEnabled': true});
+    expect(settings['hardBlockEnabled'], true);
+
+    for (final title in ['들어가기 전에 경고하기', '보기 전에 한 번 더 확인하기']) {
+      final tile = tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title));
+      expect(tile.onChanged, isNull, reason: title);
+    }
   });
 }

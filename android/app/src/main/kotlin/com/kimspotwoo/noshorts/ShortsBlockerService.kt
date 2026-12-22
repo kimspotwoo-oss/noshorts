@@ -61,11 +61,12 @@ class ShortsBlockerService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != pkg) return
 
-        if (settings.warningEnabled && SystemClock.uptimeMillis() >= suppressUntil) {
+        val hardBlock = settings.hardBlockEnabled
+        if ((hardBlock || settings.warningEnabled) && SystemClock.uptimeMillis() >= suppressUntil) {
             val clickedEntry = event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED &&
                 event.source?.let { ShortsDetector.isEntryNode(pkg, it) } == true
             if (clickedEntry || ShortsDetector.isShortsScreen(pkg, root)) {
-                showWarning(pkg)
+                if (hardBlock) blockNow(pkg) else showWarning(pkg)
                 return
             }
         }
@@ -108,7 +109,8 @@ class ShortsBlockerService : AccessibilityService() {
             targets.map { target ->
                 // 피드 가림막은 손가락 스크롤이 통과하게 한다. 그 아래 쇼츠를 누르면 경고 화면이 막아준다.
                 // 경고 화면을 꺼둔 경우에만 피드 가림막도 터치를 막는다.
-                val blockTouches = target.kind == ShortsDetector.MaskKind.NAV_BUTTON || !settings.warningEnabled
+                val entryGuarded = settings.warningEnabled || settings.hardBlockEnabled
+                val blockTouches = target.kind == ShortsDetector.MaskKind.NAV_BUTTON || !entryGuarded
                 OverlayController.Mask(target.rect, blockTouches)
             },
         )
@@ -162,18 +164,28 @@ class ShortsBlockerService : AccessibilityService() {
         showMasks(targets)
     }
 
+    /** 완전 차단: 안내 화면으로 영상을 덮은 채 바로 빠져나가고, 다 나가면 안내를 걷는다. */
+    private fun blockNow(pkg: String) {
+        if (overlay.isWarningShowing) return
+        overlay.showBlockedNotice()
+        leave(pkg) { handler.postDelayed({ overlay.hideWarning() }, BLOCKED_NOTICE_LINGER_MS) }
+    }
+
+    private fun leave(pkg: String, onDone: () -> Unit = {}) {
+        val wholeApp = ShortsDetector.rules[pkg]?.wholeAppIsShortForm == true
+        if (wholeApp) {
+            suppressUntil = SystemClock.uptimeMillis() + LEAVE_GRACE_MS
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            onDone()
+        } else {
+            leaveShorts(pkg, attempt = 0, onDone)
+        }
+    }
+
     private fun showWarning(pkg: String) {
         overlay.showWarning(
             extraConfirms = settings.extraConfirms,
-            onLeave = {
-                val wholeApp = ShortsDetector.rules[pkg]?.wholeAppIsShortForm == true
-                if (wholeApp) {
-                    suppressUntil = SystemClock.uptimeMillis() + LEAVE_GRACE_MS
-                    performGlobalAction(GLOBAL_ACTION_HOME)
-                } else {
-                    leaveShorts(pkg, attempt = 0)
-                }
-            },
+            onLeave = { leave(pkg) },
             onAllow = {
                 settings.allowUntil = System.currentTimeMillis() + OverlayController.ALLOW_MINUTES * 60_000L
             },
@@ -185,10 +197,11 @@ class ShortsBlockerService : AccessibilityService() {
      * 쇼츠를 여러 개 넘겨 본 뒤에는 뒤로 가기 한 번이 이전 쇼츠로만 돌아가기 때문이다.
      * 너무 많이 눌러도 안 빠져나가면 홈 화면으로 보낸다.
      */
-    private fun leaveShorts(pkg: String, attempt: Int) {
+    private fun leaveShorts(pkg: String, attempt: Int, onDone: () -> Unit) {
         suppressUntil = SystemClock.uptimeMillis() + LEAVE_GRACE_MS
         if (attempt >= MAX_BACK_PRESSES) {
             performGlobalAction(GLOBAL_ACTION_HOME)
+            onDone()
             return
         }
         performGlobalAction(GLOBAL_ACTION_BACK)
@@ -197,7 +210,7 @@ class ShortsBlockerService : AccessibilityService() {
             val stillInShorts = root != null &&
                 root.packageName?.toString() == pkg &&
                 ShortsDetector.isShortsScreen(pkg, root)
-            if (stillInShorts) leaveShorts(pkg, attempt + 1)
+            if (stillInShorts) leaveShorts(pkg, attempt + 1, onDone) else onDone()
         }, BACK_CHECK_DELAY_MS)
     }
 
@@ -213,6 +226,7 @@ class ShortsBlockerService : AccessibilityService() {
         private const val LEAVE_GRACE_MS = 1000L
         private const val BACK_CHECK_DELAY_MS = 350L
         private const val MAX_BACK_PRESSES = 15
+        private const val BLOCKED_NOTICE_LINGER_MS = 800L
         private const val SCROLL_SETTLE_MS = 300L
         private const val TRANSITION_SETTLE_MS = 400L
         private const val UNKNOWN_RETRY_MS = 150L

@@ -202,6 +202,42 @@ class OverlayController(private val context: Context) {
         tick.run()
     }
 
+    /** 완전 차단 중 빠져나가는 동안 영상을 덮는 안내 화면. 버튼은 없고, 다 나가면 서비스가 걷는다. */
+    fun showBlockedNotice() {
+        if (warningView != null) return
+        hideMasks()
+        ++warningStepToken
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.argb(250, 20, 20, 20))
+            val pad = dp(32f).toInt()
+            setPadding(pad, pad, pad, pad)
+            isClickable = true // 아래 화면으로 터치가 새지 않게 한다.
+            addView(TextView(context).apply {
+                text = "🚫"
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 56f)
+            })
+            addView(TextView(context).apply {
+                text = "숏폼은 차단 중이에요"
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(16f).toInt(), 0, dp(8f).toInt())
+            })
+            addView(TextView(context).apply {
+                text = "완전 차단 모드가 켜져 있어서 바로 빠져나갈게요."
+                setTextColor(Color.argb(200, 255, 255, 255))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                gravity = Gravity.CENTER
+            })
+        }
+        val params = baseParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        windowManager.addView(root, params)
+        warningView = root
+    }
+
     fun hideWarning() {
         warningView?.let { removeSafely(it) }
         warningView = null

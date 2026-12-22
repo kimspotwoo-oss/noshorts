@@ -11,6 +11,17 @@ class BlockerSettings(context: Context) {
         get() = prefs.getBoolean(KEY_MASK, true)
         set(value) = prefs.edit().putBoolean(KEY_MASK, value).apply()
 
+    /**
+     * 완전 차단: 숏폼 화면에 들어가면 선택지 없이 바로 내보낸다.
+     * 켜는 순간 남아 있던 "N분만 보기" 허용도 끝낸다.
+     */
+    var hardBlockEnabled: Boolean
+        get() = prefs.getBoolean(KEY_HARD_BLOCK, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_HARD_BLOCK, value).apply()
+            if (value) allowUntil = 0L
+        }
+
     /** 숏폼 화면에 들어가면 경고 화면을 띄운다. */
     var warningEnabled: Boolean
         get() = prefs.getBoolean(KEY_WARNING, true)
@@ -34,10 +45,11 @@ class BlockerSettings(context: Context) {
         get() = prefs.getLong(KEY_ALLOW_UNTIL, 0L)
         set(value) = prefs.edit().putLong(KEY_ALLOW_UNTIL, value).apply()
 
-    fun isAllowedNow(now: Long = System.currentTimeMillis()) = now < allowUntil
+    fun isAllowedNow(now: Long = System.currentTimeMillis()) = !hardBlockEnabled && now < allowUntil
 
     fun toMap(): Map<String, Any> = mapOf(
         KEY_MASK to maskEnabled,
+        KEY_HARD_BLOCK to hardBlockEnabled,
         KEY_WARNING to warningEnabled,
         KEY_EXTRA_CONFIRM to extraConfirmEnabled,
         KEY_EXTRA_CONFIRM_COUNT to extraConfirmCount,
@@ -48,6 +60,7 @@ class BlockerSettings(context: Context) {
         private const val PREFS_NAME = "noshorts_settings"
         const val KEY_MASK = "maskEnabled"
         const val KEY_WARNING = "warningEnabled"
+        const val KEY_HARD_BLOCK = "hardBlockEnabled"
         const val KEY_EXTRA_CONFIRM = "extraConfirmEnabled"
         const val KEY_EXTRA_CONFIRM_COUNT = "extraConfirmCount"
         const val KEY_ALLOW_UNTIL = "allowUntil"

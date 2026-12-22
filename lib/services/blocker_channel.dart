@@ -5,6 +5,7 @@ class BlockerSettings {
   const BlockerSettings({
     required this.maskEnabled,
     required this.warningEnabled,
+    required this.hardBlockEnabled,
     required this.extraConfirmEnabled,
     required this.extraConfirmCount,
     required this.allowUntil,
@@ -19,6 +20,9 @@ class BlockerSettings {
   /// 숏폼 화면에 들어가면 경고 화면을 띄운다.
   final bool warningEnabled;
 
+  /// 완전 차단: 숏폼 화면에 들어가면 선택지 없이 바로 내보낸다.
+  final bool hardBlockEnabled;
+
   /// "5분만 보기"를 누르면 확인 경고를 한 번 더 띄운다.
   final bool extraConfirmEnabled;
 
@@ -31,6 +35,7 @@ class BlockerSettings {
   factory BlockerSettings.fromMap(Map<Object?, Object?> map) => BlockerSettings(
         maskEnabled: map['maskEnabled'] as bool? ?? true,
         warningEnabled: map['warningEnabled'] as bool? ?? true,
+        hardBlockEnabled: map['hardBlockEnabled'] as bool? ?? false,
         extraConfirmEnabled: map['extraConfirmEnabled'] as bool? ?? false,
         extraConfirmCount: (map['extraConfirmCount'] as num?)?.toInt() ?? 1,
         allowUntil: DateTime.fromMillisecondsSinceEpoch(
@@ -61,12 +66,14 @@ class BlockerChannel {
   static Future<BlockerSettings> setSettings({
     bool? maskEnabled,
     bool? warningEnabled,
+    bool? hardBlockEnabled,
     bool? extraConfirmEnabled,
     int? extraConfirmCount,
   }) async {
     final map = await _channel.invokeMapMethod<Object?, Object?>('setSettings', {
       'maskEnabled': ?maskEnabled,
       'warningEnabled': ?warningEnabled,
+      'hardBlockEnabled': ?hardBlockEnabled,
       'extraConfirmEnabled': ?extraConfirmEnabled,
       'extraConfirmCount': ?extraConfirmCount,
     });
